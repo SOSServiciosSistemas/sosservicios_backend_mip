@@ -113,7 +113,7 @@ router.get('/ordenes/:id/reporte-final', async (req, res) => {
 
 // 3. Registra el Reporte MIP, marca completada, registra cobranza y descuenta inventario
 router.post('/reportes', async (req, res) => {
-    const { id_orden, letra, hora_inicio, hora_fin, detalles, id_tecnico, monto_cobrado, tipo_pago, metodo_pago } = req.body;
+    const { id_orden, letra, hora_inicio, hora_fin, detalles, id_tecnico, monto_cobrado, tipo_pago, metodo_pago, requiere_factura } = req.body;
     const client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -153,9 +153,13 @@ router.post('/reportes', async (req, res) => {
             : (parseFloat(ordenActual.ingresos_cobrados) || 0);
 
         const metodoPagoFinal = metodo_pago || tipo_pago || detallesFinal.metodo_pago || detallesFinal.tipo_pago || (montoRealCobrado > 0 ? 'Efectivo' : 'Sin Cobro / Pendiente');
+        const requiereFacturaFinal = (requiere_factura !== undefined && requiere_factura !== null)
+            ? Boolean(requiere_factura)
+            : Boolean(detallesFinal.requiere_factura);
         detallesFinal.tipo_pago = metodoPagoFinal;
         detallesFinal.metodo_pago = metodoPagoFinal;
         detallesFinal.monto_cobrado = montoRealCobrado;
+        detallesFinal.requiere_factura = requiereFacturaFinal;
 
         // Guardar reporte MIP
         await client.query(`INSERT INTO reportes_mip (id_orden, letra_formato, hora_inicio, hora_fin, detalles_ejecucion, fecha_reporte) VALUES ($1, $2, $3, $4, $5, timezone('America/Mexico_City', now()))`, [id_orden, letra, horaInicioSegura, horaFinSegura, JSON.stringify(detallesFinal)]);
@@ -166,6 +170,19 @@ router.post('/reportes', async (req, res) => {
             SET estatus = 'Completado', ingresos_cobrados = $1, id_tecnico = COALESCE(id_tecnico, $2)
             WHERE id_orden = $3
         `, [montoRealCobrado, id_tecnico ? parseInt(id_tecnico) : null, id_orden]);
+
+        // Actualizar control_pagos si existe
+        try {
+            await client.query(`
+                UPDATE control_pagos
+                SET monto_pagado = $1,
+                    requiere_factura = COALESCE($2, requiere_factura),
+                    fecha_actualizacion = timezone('America/Mexico_City', now())
+                WHERE id_orden = $3
+            `, [montoRealCobrado, requiere_factura !== undefined ? requiereFacturaFinal : null, id_orden]);
+        } catch (errCp) {
+            console.warn("Aviso al actualizar control_pagos desde reporte:", errCp.message);
+        }
 
         // Registrar en pagos_servicios si hubo cobro en sitio
         if (montoRealCobrado > 0) {

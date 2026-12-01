@@ -73,10 +73,12 @@ router.get('/historial-ordenes', async (req, res) => {
 router.get('/orden/:id', async (req, res) => {
     try {
         const result = await pool.query(`
-            SELECT o.*, c.id_cliente, c.nombre AS nombre_cliente, c.telefono, u.nombre_ubicacion, u.domicilio, u.colonia, u.ciudad
+            SELECT o.*, c.id_cliente, c.nombre AS nombre_cliente, c.telefono, u.nombre_ubicacion, u.domicilio, u.colonia, u.ciudad,
+                   cp.requiere_factura
             FROM ordenes_trabajo o 
             LEFT JOIN ubicaciones u ON o.id_ubicacion = u.id_ubicacion 
             LEFT JOIN clientes c ON u.id_cliente = c.id_cliente 
+            LEFT JOIN control_pagos cp ON o.id_orden = cp.id_orden
             WHERE o.id_orden = $1
         `, [req.params.id]);
 
