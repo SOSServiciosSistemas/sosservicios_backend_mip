@@ -24,19 +24,19 @@ router.get('/ordenes/:id/reporte-final', async (req, res) => {
             LEFT JOIN control_pagos cp ON o.id_orden = cp.id_orden 
             WHERE o.id_orden = $1
         `, [req.params.id]);
-        
+
         if (rows.length === 0) return res.status(404).json({ exito: false, error: 'Orden no encontrada' });
 
         const ordenData = rows[0];
         let productosJSON = [];
         ordenData.detalles_completos = {};
-        
+
         if (ordenData.detalles_ejecucion) {
             const detalles = typeof ordenData.detalles_ejecucion === 'string' ? JSON.parse(ordenData.detalles_ejecucion) : ordenData.detalles_ejecucion;
             ordenData.acciones_realizadas = detalles.acciones_correctivas || '';
             ordenData.recomendaciones_seguimiento = detalles.indicaciones_proximas || '';
             productosJSON = detalles.tabla_productos || [];
-            ordenData.detalles_completos = detalles; 
+            ordenData.detalles_completos = detalles;
         }
 
         let productosEnriquecidos = [];
@@ -123,7 +123,7 @@ router.post('/reportes', async (req, res) => {
         // 1. Asegurar firma del técnico/inspector si no viene explícita en los detalles
         let detallesFinal = detalles || {};
         if (typeof detallesFinal === 'string') {
-            try { detallesFinal = JSON.parse(detallesFinal); } catch (e) {}
+            try { detallesFinal = JSON.parse(detallesFinal); } catch (e) { }
         }
         if (!detallesFinal.firma_inspector && id_tecnico) {
             const resTecFirma = await client.query('SELECT firma_digital FROM usuarios WHERE id_usuario = $1', [id_tecnico]);
@@ -279,12 +279,12 @@ router.post('/reportes', async (req, res) => {
         }
         await client.query('COMMIT');
         res.json({ exito: true, mensaje: 'Reporte guardado con éxito' });
-    } catch (error) { 
-        await client.query('ROLLBACK'); 
+    } catch (error) {
+        await client.query('ROLLBACK');
         console.error('Error al guardar reporte:', error);
-        res.status(500).json({ exito: false, error: 'Error BD: ' + error.message }); 
-    } finally { 
-        client.release(); 
+        res.status(500).json({ exito: false, error: 'Error BD: ' + error.message });
+    } finally {
+        client.release();
     }
 });
 
@@ -298,7 +298,7 @@ router.post('/reportes/guardar-pdf', async (req, res) => {
             if (resRep.rows.length > 0) {
                 let detalles = resRep.rows[0].detalles_ejecucion || {};
                 if (typeof detalles === 'string') {
-                    try { detalles = JSON.parse(detalles); } catch (e) {}
+                    try { detalles = JSON.parse(detalles); } catch (e) { }
                 }
                 detalles.firma_cliente = firma_cliente;
                 await pool.query('UPDATE reportes_mip SET detalles_ejecucion = $1 WHERE id_orden = $2', [JSON.stringify(detalles), folio]);
@@ -308,12 +308,12 @@ router.post('/reportes/guardar-pdf', async (req, res) => {
         let base64Puro = pdfBase64.includes(',') ? pdfBase64.split(',')[1] : pdfBase64;
         const fs = require('fs');
         const path = require('path');
-        const folderPath = "C:\\UsuarioSOS\\ES SISTEMAS\\Formatos Prueba";
-        
+        const folderPath = "C:\\UsuarioSOS\\mip\\Reportes de App";
+
         if (!fs.existsSync(folderPath)) fs.mkdirSync(folderPath, { recursive: true });
         const filePath = path.join(folderPath, `Reporte_Folio_${folio}.pdf`);
         fs.writeFileSync(filePath, Buffer.from(base64Puro, 'base64'));
-        
+
         res.json({ exito: true, ruta: filePath });
     } catch (error) { res.status(500).json({ exito: false, error: 'Error escribiendo PDF' }); }
 });
@@ -328,7 +328,7 @@ router.put('/reportes/:id/firma-cliente', async (req, res) => {
         }
         let detalles = resRep.rows[0].detalles_ejecucion || {};
         if (typeof detalles === 'string') {
-            try { detalles = JSON.parse(detalles); } catch (e) {}
+            try { detalles = JSON.parse(detalles); } catch (e) { }
         }
         detalles.firma_cliente = firma_cliente;
         await pool.query('UPDATE reportes_mip SET detalles_ejecucion = $1 WHERE id_orden = $2', [JSON.stringify(detalles), req.params.id]);
