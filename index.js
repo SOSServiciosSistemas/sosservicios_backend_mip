@@ -22,6 +22,7 @@ app.use('/api', require('./routes/admin'));
 app.use('/api', require('./routes/inventario'));
 app.use('/api', require('./routes/monitoreo'));
 app.use('/api', require('./routes/cobranza'));
+app.use('/api', require('./routes/direccion'));
 
 // ====================================================================
 // INICIALIZACIÓN DEL SERVIDOR
